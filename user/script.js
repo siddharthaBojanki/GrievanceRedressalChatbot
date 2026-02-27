@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function addMessage(message, isUser = false) {
         const messageDiv = document.createElement('div');
         messageDiv.classList.add('message', isUser ? 'user' : 'bot');
-        
+
         if (!isUser) {
             // Add bot logo for bot messages
             const logoDiv = document.createElement('div');
@@ -37,11 +37,11 @@ document.addEventListener('DOMContentLoaded', function () {
             logoDiv.appendChild(icon);
             messageDiv.appendChild(logoDiv);
         }
-        
+
         const textDiv = document.createElement('div');
         textDiv.textContent = message;
         messageDiv.appendChild(textDiv);
-        
+
         // Add typing animation for bot messages
         if (!isUser) {
             messageDiv.style.opacity = '0';
@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 messageDiv.style.opacity = '1';
             }, 0);
         }
-        
+
         chatMessages.appendChild(messageDiv);
         chatMessages.scrollTop = chatMessages.scrollHeight;
         return messageDiv;
@@ -71,19 +71,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Add user message to chat
         addMessage(message, true);
-        
+
         // Disable input and button while processing
         userInput.disabled = true;
         sendBtn.disabled = true;
-        
+
         // Add loading indicator
         const loadingMessage = addMessage("Typing...", false);
         loadingMessage.classList.add('bot-typing');
-        
+
         try {
             // Clear input field
             userInput.value = '';
-            
+
             const response = await fetch('http://127.0.0.1:5000/api/chat', {
                 method: 'POST',
                 headers: {
@@ -105,25 +105,25 @@ document.addEventListener('DOMContentLoaded', function () {
                     // Add a small delay before showing follow-up messages
                     setTimeout(() => {
                         addMessage(`To ensure we capture all the necessary details and get this resolved efficiently, could you please fill out the form below?`);
-                        
+
                         // Show form with smooth animation
                         complaintForm.style.display = 'block';
                         requestAnimationFrame(() => {
                             complaintForm.classList.add('show');
                         });
-                        
+
                         // Pre-fill complaint field
                         document.getElementById('complaint').value = message;
-                        
+
                         // Smooth scroll to form
-                        complaintForm.scrollIntoView({ 
+                        complaintForm.scrollIntoView({
                             behavior: 'smooth',
-                            block: 'start' 
+                            block: 'start'
                         });
                     }, 800);
                 }
             } else {
-                addMessage("I apologize, but I couldn't process your request. Could you please rephrase that?");
+                addMessage(result.reply || "I apologize, but I couldn't process your request. Could you please rephrase that?");
             }
         } catch (error) {
             console.error('Error:', error);
@@ -223,15 +223,21 @@ document.addEventListener('DOMContentLoaded', function () {
     const assignedDeptElem = document.getElementById('assigned-department');
 
     async function submitComplaint() {
+        if (submitBtn.disabled) return;
+        submitBtn.disabled = true;
+        const previousText = submitBtn.innerHTML;
+        submitBtn.innerHTML = 'Submitting... <i class="fas fa-spinner fa-spin"></i>';
+
         const name = document.getElementById('name').value.trim();
         const email = document.getElementById('email').value.trim();
         const phone = document.getElementById('phone').value.trim();
         const complaint = document.getElementById('complaint').value.trim();
         const address = document.getElementById('address').value.trim();
 
-        // Remove image from required fields check
         if (!name || !email || !complaint || !address) {
             alert('Please fill all required fields');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = previousText;
             return;
         }
 
@@ -243,7 +249,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 reader.readAsDataURL(imageUpload.files[0]);
             });
         }
-        // Image is now optional, so we continue with or without it
         const data = { name, email, phone, complaint, address, image: imageData };
 
         try {
@@ -254,18 +259,15 @@ document.addEventListener('DOMContentLoaded', function () {
             });
 
             const result = await response.json();
-            console.log(result) 
+            console.log(result)
 
             if (result.success) {
-                // Update the ticket number and department in the UI
                 document.getElementById('ticket-number').textContent = result.ticket_number;
                 document.getElementById('assigned-department').textContent = result.department;
-                
-                // Hide the complaint form and show the success message
+
                 document.getElementById('complaint-form').style.display = 'none';
                 document.getElementById('submission-result').style.display = 'block';
-                
-                // Clear the form but keep the submission result visible
+
                 document.getElementById('name').value = '';
                 document.getElementById('email').value = '';
                 document.getElementById('phone').value = '';
@@ -279,6 +281,9 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (error) {
             console.error('Error submitting complaint:', error);
             alert('An error occurred while submitting the complaint.');
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = previousText;
         }
     }
 
@@ -288,7 +293,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('new-complaint').addEventListener('click', () => {
         // Hide the submission result
         document.getElementById('submission-result').style.display = 'none';
-        
+
         // Clear the form
         document.getElementById('name').value = '';
         document.getElementById('email').value = '';
@@ -297,18 +302,18 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('address').value = '';
         imageUpload.value = '';
         imagePreview.innerHTML = '';
-        
+
         // Show the chat interface
         document.getElementById('complaint-form').style.display = 'none';
-        
+
         // Reset the chat with an informative message
         const previousTicket = document.getElementById('ticket-number').textContent;
         const previousDepartment = document.getElementById('assigned-department').textContent;
-        
+
         addMessage(`Great! Your previous grievance (Ticket: ${previousTicket}) has been successfully submitted and classified under ${previousDepartment} department. We'll keep you updated on its progress.
         <br><br>
         How else can I assist you today? Feel free to share any other grievance you have, and I'll help direct it to the appropriate department.`);
-        
+
         // Scroll to top
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
@@ -455,7 +460,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Add loading state to buttons
     document.querySelectorAll('.btn').forEach(button => {
-        button.addEventListener('click', function() {
+        button.addEventListener('click', function () {
             if (!this.disabled) {
                 this.classList.add('loading');
                 setTimeout(() => {

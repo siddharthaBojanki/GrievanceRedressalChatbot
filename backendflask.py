@@ -13,7 +13,7 @@ import clip
 import torch
 from transformers import CLIPProcessor, CLIPModel
 import traceback
-import google.generativeai as genai
+from google import genai
 from PIL import Image
 from PIL.ExifTags import TAGS, GPSTAGS
 from geopy.geocoders import Nominatim
@@ -113,12 +113,12 @@ CORS(app,
 db_config = {
     "host": "localhost",
     "user": "root",
-    "password": "2505",
+    "password": "2005",
     "database": "grievance_db"
 }
 
-# OpenAI Configuration
-genai.configure(api_key="AIzaSyBdKeckdj2w7tFj2Ue53N8XNJRW2RhhvqY")
+# Gemini Configuration
+client = genai.Client(api_key="AIzaSyC4fjpWaCPOiQNYrbp709k5rho1DBMuyw0")
 
 # Load CLIP model for image verification
 device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -178,14 +178,14 @@ def init_db():
     
     # Insert default departments
     departments = [
-        "Electrical", 
-        "IT", 
-        "Maintenance", 
-        "Civil", 
-        "Security", 
-        "HR", 
-        "Finance", 
-        "Administration"
+        "Administration",
+        "Civil Works",
+        "Education",
+        "Electrical",
+        "Health & Sanitation",
+        "Public Safety",
+        "Transport",
+        "Water Supply"
     ]
     
     for dept in departments:
@@ -235,28 +235,31 @@ def verify_image_relevance(image_data, complaint_text):
         return False, 0.0
 
 def classify_complaint(complaint_text):
-    model = genai.GenerativeModel("gemini-2.0-flash")
+    analysis_prompt = f"""You are a precise routing agent for a government grievance system.
+Your task is to classify the following user message into EXACTLY ONE of the supported departments.
 
-    analysis_prompt = f"""As an AI complaint classifier, analyze this message and determine if it's a valid government service complaint:
+Message: "{complaint_text}"
 
-    Message: {complaint_text}
+SUPPORTED DEPARTMENTS & EXAMPLES:
+- "Civil Works" (potholes, road damage, damaged buildings, bridges)
+- "Electrical" (power outages, broken streetlights, fallen wires)
+- "Water Supply" (no water, dirty water, pipe leaks, low pressure)
+- "Health & Sanitation" (garbage dumps, dead animals, hospital issues, drainage)
+- "Public Safety" (hazards, traffic lights broken, general security)
+- "Transport" (bus schedules, public transit issues, road blockages)
+- "Education" (school conditions, teacher absence, facilities)
+- "Administration" (bureaucracy, document delays, official complaints)
 
-    First determine if this is a valid complaint about government services/infrastructure with a confidence threshold of 0.7.
-    If not confident or not a clear government service complaint, respond with "out_of_scope".
-    
-    If it is a valid complaint, classify it into one of these departments:
-    Administration, Civil, Education, Electrical, Finance, Health & Sanitation,
-    HR, IT, Maintenance, Public Safety, Road & Transport, Security, Waste Management, Water
+RULES:
+1. If the message is a valid infrastructure or civic complaint, output ONLY the exact Department Name from the list above.
+2. If the message is a casual greeting (e.g., "hi"), a question out of scope, or non-sensical, output EXACTLY the word "out_of_scope".
+3. Provide NO explanations, markdown, or conversational text. Just the raw string."""
 
-    Consider:
-    1. Is this specifically about government/public services?
-    2. Does it mention concrete infrastructure/service problems?
-    3. Is there enough context to confidently classify it?
-    4. Which department would be most appropriate to handle this issue?
-
-    Respond with ONLY ONE WORD: either "out_of_scope" or the department name."""
-
-    response = model.generate_content(analysis_prompt)
+    response = client.models.generate_content(
+        model='gemini-2.0-flash',
+        contents=analysis_prompt,
+        config={'temperature': 0.1},
+    )
     classified_dept = response.text.strip()
 
     # If classification is unclear or out of scope
@@ -288,7 +291,7 @@ def submit_complaint():
         image_data = data.get('image')
 
         # Generate ticket number
-        ticket_number = f"TKT-{uuid.uuid4().hex[:8].upper()}"
+        ticket_number = f"TKT-{uuid.uuid4().hex[0:8].upper()}"
 
         # Connect to database
         conn = mysql.connector.connect(**db_config)
@@ -358,7 +361,7 @@ def submit_complaint():
 
         # Insert complaint with final address
         cursor.execute("""
-            INSERT INTO complaints (ticket_number, user_id, department_id, description, location_data, image_path)
+            INSERT INTO complaints (ticket_number, user_id, department_id, description, address, image_path)
             VALUES (%s, %s, %s, %s, %s, %s)
         """, (ticket_number, user_id, department_id, description, final_address, image_path))
 
@@ -410,7 +413,7 @@ def track_complaint():
 
         # ✅ Fetch complaint details
         cursor.execute("""
-            SELECT c.ticket_number, c.description, c.status, c.created_at, c.location_data,
+            SELECT c.ticket_number, c.description, c.status, c.created_at, c.address,
                    c.updated_at, COALESCE(d.name, 'Unknown') as department
             FROM complaints c
             LEFT JOIN departments d ON c.department_id = d.id
@@ -477,7 +480,7 @@ def get_all_complaints():
     
     query = """
         SELECT c.id, c.ticket_number, c.description, c.status, 
-               c.created_at, c.updated_at, c.location_data,  -- Include location_data
+               c.created_at, c.updated_at, c.address,  -- Include address
                d.name as department, u.name as user_name, u.email as user_email
         FROM complaints c
         JOIN departments d ON c.department_id = d.id
@@ -599,7 +602,7 @@ def get_complaint_details(complaint_id):
         cursor.execute("""
             SELECT c.id, c.ticket_number, c.description, c.status, 
                    c.created_at, c.updated_at, c.image_path,
-                   c.location_data,  -- Use location_data instead of address
+                   c.address,  -- Use address
                    d.name AS department, u.name AS user_name, 
                    u.email AS user_email
             FROM complaints c
@@ -637,8 +640,6 @@ def chat_with_llm():
                 "message": "Message is required"
             }), 400
 
-        model = genai.GenerativeModel("gemini-2.0-flash")
-        
         # Simplified prompt for better response handling
         analysis_prompt = f"""You are GrieveBuddy, a friendly and helpful government grievance chatbot assistant.
         Analyze this user message: "{user_message}"
@@ -646,7 +647,7 @@ def chat_with_llm():
         If this appears to be a complaint about government services, respond with:
         {{
             "type": "complaint",
-            "department": "[appropriate department]",
+            "department": "[One of: Administration, Civil Works, Education, Electrical, Health & Sanitation, Public Safety, Transport, Water Supply]",
             "reply": "[your response asking for more details]"
         }}
         
@@ -658,7 +659,11 @@ def chat_with_llm():
         
         Ensure your response is always in valid JSON format."""
 
-        response = model.generate_content(analysis_prompt)
+        response = client.models.generate_content(
+            model='gemini-2.0-flash',
+            contents=analysis_prompt,
+            config={'temperature': 0.5},
+        )
         
         try:
             # Clean the response text
@@ -698,8 +703,8 @@ def chat_with_llm():
         traceback.print_exc()
         return jsonify({
             "success": False,
-            "reply": "An error occurred while processing your message"
-        }), 500
+            "reply": "I'm currently receiving too many requests. Please try again in about a minute." if "429" in str(e) else "An error occurred while processing your message"
+        }), 200
 
 @app.route('/api/admin/reports', methods=['GET'])
 def get_reports():

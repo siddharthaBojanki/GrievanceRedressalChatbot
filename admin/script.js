@@ -1,11 +1,11 @@
 // Initialize the application when the DOM is loaded
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     initializeApp();
     validateAdminSession();
 });
 
 // Add this after document.addEventListener('DOMContentLoaded', ...)
-document.getElementById('modal-image').addEventListener('click', function() {
+document.getElementById('modal-image').addEventListener('click', function () {
     const fullscreenModal = document.getElementById('fullscreen-modal');
     const fullscreenImage = document.getElementById('fullscreen-image');
     fullscreenImage.src = this.src;
@@ -15,10 +15,10 @@ document.getElementById('modal-image').addEventListener('click', function() {
 function initializeApp() {
     // Set up event listeners
     setupEventListeners();
-    
+
     // Initialize animations
     initializeAnimations();
-    
+
     // Set up Chart.js defaults
     setupChartDefaults();
 }
@@ -96,7 +96,7 @@ async function handleLogin() {
     }
 
     try {
-        const response = await fetch('http://localhost:5000/api/admin/login', {
+        const response = await fetch('http://127.0.0.1:5000/api/admin/login', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -117,7 +117,7 @@ async function handleLogin() {
                 loginSection.style.display = 'none';
                 dashboardSection.style.display = 'block';
                 dashboardSection.classList.add('fade-in');
-                
+
                 // Load initial data
                 loadDashboardData();
             }, 300);
@@ -136,7 +136,7 @@ function showError(message) {
         errorElement.textContent = message;
         errorElement.style.display = 'block';
         errorElement.classList.add('shake');
-        
+
         // Remove shake animation after it completes
         setTimeout(() => {
             errorElement.classList.remove('shake');
@@ -146,7 +146,7 @@ function showError(message) {
 
 async function handleLogout() {
     try {
-        await fetch('http://localhost:5000/api/admin/logout', {
+        await fetch('http://127.0.0.1:5000/api/admin/logout', {
             method: 'POST',
             credentials: 'include',
         });
@@ -161,41 +161,41 @@ async function handleLogout() {
 
 // Function to load departments and populate the dropdown
 function loadDepartments() {
-    fetch('http://localhost:5000/api/admin/departments', {
+    fetch('http://127.0.0.1:5000/api/admin/departments', {
         method: 'GET',
         credentials: 'include',
         headers: {
             'Content-Type': 'application/json'
         }
     })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            const departmentsGrid = document.getElementById('departments-grid');
-            departmentsGrid.innerHTML = ''; // Clear existing content
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const departmentsGrid = document.getElementById('departments-grid');
+                departmentsGrid.innerHTML = ''; // Clear existing content
 
-            // Populate departments dynamically
-            data.departments.forEach(department => {
-                const departmentCard = document.createElement('div');
-                departmentCard.classList.add('department-card');
-                departmentCard.innerHTML = `
+                // Populate departments dynamically
+                data.departments.forEach(department => {
+                    const departmentCard = document.createElement('div');
+                    departmentCard.classList.add('department-card');
+                    departmentCard.innerHTML = `
                     <div class="department-header">
                         <h3>${department.name}</h3>
                     </div>
                 `;
-                
-                // Add click event to the card
-                departmentCard.addEventListener('click', () => {
-                    loadDepartmentComplaints(department.id, department.name);
+
+                    // Add click event to the card
+                    departmentCard.addEventListener('click', () => {
+                        loadDepartmentComplaints(department.id, department.name);
+                    });
+
+                    departmentsGrid.appendChild(departmentCard);
                 });
-                
-                departmentsGrid.appendChild(departmentCard);
-            });
-        } else {
-            console.error('Failed to load departments:', data.message);
-        }
-    })
-    .catch(error => console.error('Error loading departments:', error));
+            } else {
+                console.error('Failed to load departments:', data.message);
+            }
+        })
+        .catch(error => console.error('Error loading departments:', error));
 }
 
 function loadDepartmentComplaints(departmentId, departmentName) {
@@ -209,16 +209,18 @@ function loadDepartmentComplaints(departmentId, departmentName) {
     sectionHeader.textContent = `${departmentName} Complaints`;
 
     // Fetch complaints for the department
-    fetch(`http://localhost:5000/api/admin/complaints?department=${departmentName}`, {
+    fetch(`http://127.0.0.1:5000/api/admin/complaints?department=${encodeURIComponent(departmentName)}`, {
         credentials: 'include'
     })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            displayDepartmentComplaints(data.complaints);
-        }
-    })
-    .catch(error => console.error('Error:', error));
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayDepartmentComplaints(data.complaints);
+            } else {
+                console.error('Failed to load department complaints:', data.message);
+            }
+        })
+        .catch(error => console.error('Error fetching department complaints:', error));
 }
 
 function displayDepartmentComplaints(complaints) {
@@ -256,18 +258,18 @@ function displayDepartmentComplaints(complaints) {
 }
 
 // Add event listener for back button
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const backButton = document.getElementById('back-to-departments');
-    backButton.addEventListener('click', function() {
+    backButton.addEventListener('click', function () {
         // Reset section header
         document.querySelector('#departments-section .section-header h2').textContent = 'Departments';
-        
+
         // Show departments grid and hide complaints table
         const departmentsGrid = document.getElementById('departments-grid');
         departmentsGrid.style.display = 'grid'; // Explicitly set to grid
         document.getElementById('department-complaints').style.display = 'none';
         document.getElementById('back-to-departments').style.display = 'none';
-        
+
         // Trigger a re-render of departments
         loadDepartments();
     });
@@ -296,7 +298,7 @@ function handleSidebarClick(sectionId) {
     });
 
     // Load section-specific data
-    switch(sectionId) {
+    switch (sectionId) {
         case 'complaints':
             loadComplaints();
             break;
@@ -364,7 +366,7 @@ async function filterComplaints() {
             searchBtn.disabled = true;
         }
 
-        const response = await fetch(`http://localhost:5000/api/admin/complaints?department=${encodeURIComponent(department)}&status=${encodeURIComponent(status)}&search=${encodeURIComponent(search)}`, {
+        const response = await fetch(`http://127.0.0.1:5000/api/admin/complaints?department=${encodeURIComponent(department)}&status=${encodeURIComponent(status)}&search=${encodeURIComponent(search)}`, {
             credentials: 'include'
         });
 
@@ -423,10 +425,10 @@ async function loadDashboardData() {
     try {
         // Load initial complaints
         await loadComplaints();
-        
+
         // Load departments for filter
         await loadDepartments();
-        
+
         // Initialize charts
         await loadReports();
     } catch (error) {
@@ -437,7 +439,7 @@ async function loadDashboardData() {
 
 async function loadComplaints() {
     try {
-        const response = await fetch('http://localhost:5000/api/admin/complaints', {
+        const response = await fetch('http://127.0.0.1:5000/api/admin/complaints', {
             credentials: 'include'
         });
         const data = await response.json();
@@ -509,7 +511,7 @@ function displayComplaints(complaints) {
 
 async function viewComplaintDetails(complaintId) {
     try {
-        const response = await fetch(`http://localhost:5000/api/admin/complaints/${complaintId}`, {
+        const response = await fetch(`http://127.0.0.1:5000/api/admin/complaints/${complaintId}`, {
             credentials: 'include'
         });
         const data = await response.json();
@@ -517,7 +519,7 @@ async function viewComplaintDetails(complaintId) {
         if (data.success) {
             const complaint = data.complaint;
             const modal = document.getElementById('complaint-modal');
-            
+
             // Check if all required elements exist before setting their content
             const elements = {
                 'modal-ticket': complaint.ticket_number,
@@ -543,10 +545,10 @@ async function viewComplaintDetails(complaintId) {
             // Handle image display
             const imageContainer = document.getElementById('modal-image-container');
             const modalImage = document.getElementById('modal-image');
-            
+
             if (imageContainer && modalImage) {
                 if (complaint.image_path) {
-                    modalImage.src = `http://localhost:5000/uploads/${complaint.ticket_number}.jpg`;
+                    modalImage.src = `http://127.0.0.1:5000/uploads/${complaint.ticket_number}.jpg`;
                     imageContainer.style.display = 'block';
                 } else {
                     imageContainer.style.display = 'none';
@@ -581,7 +583,7 @@ async function viewComplaintDetails(complaintId) {
 
 async function updateComplaintStatus(complaintId, newStatus) {
     try {
-        const response = await fetch('http://localhost:5000/api/admin/update_status', {
+        const response = await fetch('http://127.0.0.1:5000/api/admin/update_status', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -597,13 +599,13 @@ async function updateComplaintStatus(complaintId, newStatus) {
 
         if (data.success) {
             showNotification('Status updated successfully', 'success');
-            
+
             // Close modal
             document.getElementById('complaint-modal').style.display = 'none';
-            
+
             // Refresh complaints list
             loadComplaints();
-            
+
             // Refresh reports if visible
             if (document.getElementById('reports-section').style.display !== 'none') {
                 loadReports();
@@ -646,13 +648,13 @@ function animateCounter(element, target) {
     const steps = 50;
     const stepDuration = duration / steps;
     let current = 0;
-    
+
     const increment = target / steps;
-    
+
     const timer = setInterval(() => {
         current += increment;
         element.textContent = Math.round(current);
-        
+
         if (current >= target) {
             element.textContent = target;
             clearInterval(timer);
@@ -671,7 +673,7 @@ function initializeCounters() {
 // Chart initialization and updates
 async function loadReports() {
     try {
-        const response = await fetch('http://localhost:5000/api/admin/reports', {
+        const response = await fetch('http://127.0.0.1:5000/api/admin/reports', {
             credentials: 'include'
         });
 
@@ -809,7 +811,7 @@ function updateCharts(data) {
 
 async function validateAdminSession() {
     try {
-        const response = await fetch('http://localhost:5000/api/admin/session', {
+        const response = await fetch('http://127.0.0.1:5000/api/admin/session', {
             method: 'GET',
             credentials: 'include',
         });
